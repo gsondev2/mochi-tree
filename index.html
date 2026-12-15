@@ -1809,7 +1809,7 @@
       if (OWNER_CONFIG.showWatermark && document.body) {
         const wm = document.createElement('a');
         wm.id = 'ownerWatermark';
-        wm.textContent = '❀ ' + OWNER_CONFIG.displayName + (OWNER_CONFIG.github ? ' · @' + OWNER_CONFIG.github : '');
+        wm.textContent = '❀ ' + (OWNER_CONFIG.github ? '  @' + OWNER_CONFIG.github : '');
         if (OWNER_CONFIG.site) { wm.href = OWNER_CONFIG.site; wm.target = '_blank'; wm.rel = 'noopener'; }
         else { wm.href = 'javascript:void(0)'; }
         wm.setAttribute('style', 'position:fixed;right:16px;bottom:14px;z-index:9999;font-size:12px;letter-spacing:.3px;'
