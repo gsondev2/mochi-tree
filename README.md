@@ -37,4 +37,4 @@ python -m http.server 8123
 
 ## 授权
 
-基于 [xjsbx8/mochi-tree](https://github.com/xjsbx8/mochi-tree) 修改（MIT License，见 `LICENSE`）。
+
