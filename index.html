@@ -1688,11 +1688,11 @@
           <path d="M8.5 13.8c1.2 2.4 5.8 2.4 7 0z"/>
         </svg>
       </button>
-      <button type="button" class="mood-btn" data-mood="zen" aria-label="Serene Gaze">
+      <button type="button" class="mood-btn" data-mood="zen" aria-label="Belly Laugh">
         <svg viewBox="0 0 24 24">
-          <path d="M7.5 10.5c1 .8 2.2.8 3.2 0"/>
-          <path d="M13.3 10.5c1 .8 2.2.8 3.2 0"/>
-          <path d="M9.5 15c1.6.7 3.4.7 5 0"/>
+          <path d="M6 9.6c1.1-1.4 2.9-1.4 4 0"/>
+          <path d="M14 9.6c1.1-1.4 2.9-1.4 4 0"/>
+          <path d="M6.8 13.2h10.4c0 3.3-2.3 5.4-5.2 5.4s-5.2-2.1-5.2-5.4z" fill="currentColor" stroke="none"/>
         </svg>
       </button>
     </div>
@@ -1796,6 +1796,31 @@
   <script>
     (() => {
       'use strict';
+
+      // =========================================================================
+      // ★ 0. 作者 / 账号信息（把下面改成你自己的即可）
+      // =========================================================================
+      const OWNER_CONFIG = {
+        github: 'GsonDev',        // GitHub 用户名
+        site: 'https://github.com/gsondev2/mochi-tree', 
+        showWatermark: true              // 设为 false 隐藏右下角署名
+      };
+
+      if (OWNER_CONFIG.showWatermark && document.body) {
+        const wm = document.createElement('a');
+        wm.id = 'ownerWatermark';
+        wm.textContent = '❀ ' + OWNER_CONFIG.displayName + (OWNER_CONFIG.github ? ' · @' + OWNER_CONFIG.github : '');
+        if (OWNER_CONFIG.site) { wm.href = OWNER_CONFIG.site; wm.target = '_blank'; wm.rel = 'noopener'; }
+        else { wm.href = 'javascript:void(0)'; }
+        wm.setAttribute('style', 'position:fixed;right:16px;bottom:14px;z-index:9999;font-size:12px;letter-spacing:.3px;'
+          + 'padding:7px 12px;border-radius:999px;color:#fff;text-decoration:none;'
+          + 'background:rgba(20,18,28,.42);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);'
+          + 'border:1px solid rgba(255,255,255,.16);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;'
+          + 'opacity:.9;transition:opacity .25s;');
+        wm.addEventListener('mouseenter', () => { wm.style.opacity = '1'; });
+        wm.addEventListener('mouseleave', () => { wm.style.opacity = '.9'; });
+        document.body.appendChild(wm);
+      }
 
       // =========================================================================
       // 1. Math & Wordless Ambient Pulse Feedback
@@ -2015,12 +2040,64 @@
       const hoodTex = new THREE.Texture(hoodImgEl);
       hoodTex.encoding = THREE.sRGBEncoding;
 
+      // =========================================================================
+      // ★ 捧腹大笑 (Belly Laugh) — 动图序列帧 + 笑声 + 10 秒自动还原
+      //   点击「捧腹大笑」表情按钮时：所有青蛙正脸贴上大笑动图 + 播放抖音视频里的笑声，
+      //   持续 10 秒后自动恢复成原有表情与原有音效。
+      // =========================================================================
+      const LAUGH_FRAME_COUNT = 14;
+      const LAUGH_CACHE = Date.now(); // 每次打开页面自动换图片地址，避免浏览器缓存旧图（换同名文件后普通刷新即生效）
+      const laughFrames = Array.from({ length: LAUGH_FRAME_COUNT }, (_, i) => {
+        const im = new Image();
+        im.src = './assets/laugh_' + String(i + 1).padStart(2, '0') + '.png?v=' + LAUGH_CACHE;
+        return im;
+      });
+      let laughFramesReady = laughFrames.length === 0;
+      Promise.all(laughFrames.map((im) => (im.decode ? im.decode().catch(() => {}) : new Promise((r) => { im.onload = r; im.onerror = r; })))).then(() => {
+        laughFramesReady = laughFrames.every((im) => im.complete && im.naturalWidth > 0);
+      });
+
+      let laughActive = false;       // 当前是否处于大笑覆盖中
+      let laughFrameIdx = 0;         // 大笑动图当前帧
+      let laughAudio = null;         // 笑声 <audio>
+      let laughRevertTimer = null;   // 10 秒还原计时器
+      const LAUGH_DURATION_MS = 10000;
+      const LAUGH_FPS = 12;
+
+      function startBellyLaugh() {
+        if (laughRevertTimer) { clearTimeout(laughRevertTimer); laughRevertTimer = null; }
+        laughActive = laughFramesReady;
+        laughFrameIdx = 0;
+        try {
+          if (!laughAudio) { laughAudio = new Audio('./assets/laugh.mp3?v=' + LAUGH_CACHE); laughAudio.preload = 'auto'; }
+          laughAudio.currentTime = 0;
+          laughAudio.volume = 1.0;
+          const p = laughAudio.play();
+          if (p && p.catch) p.catch(() => {});
+        } catch (_) {}
+        updateMochiTurntableAtlas(state.smoothLookX, state.smoothLookY, state.blinkAmount, state.mood, state.glazeEdition, true);
+        laughRevertTimer = setTimeout(endBellyLaugh, LAUGH_DURATION_MS);
+      }
+
+      function endBellyLaugh() {
+        laughActive = false;
+        laughRevertTimer = null;
+        if (laughAudio) { try { laughAudio.pause(); laughAudio.currentTime = 0; } catch (_) {} }
+        updateMochiTurntableAtlas(state.smoothLookX, state.smoothLookY, state.blinkAmount, state.mood, state.glazeEdition, true);
+      }
+
+      function cancelBellyLaugh() {
+        if (laughRevertTimer) { clearTimeout(laughRevertTimer); laughRevertTimer = null; }
+        laughActive = false;
+        if (laughAudio) { try { laughAudio.pause(); laughAudio.currentTime = 0; } catch (_) {} }
+      }
+
       let lastAtlasSig = '';
       function updateMochiTurntableAtlas(lookDx, lookDy, blinkAmt, mood, glazeKey, force = false) {
         const allReady = turnImgEls.every((im) => im && im.complete && im.naturalWidth > 0);
         if (!allReady) return;
 
-        const sig = `${lookDx.toFixed(3)}|${lookDy.toFixed(3)}|${blinkAmt.toFixed(3)}|${mood}|${glazeKey}`;
+        const sig = `${lookDx.toFixed(3)}|${lookDy.toFixed(3)}|${blinkAmt.toFixed(3)}|${mood}|${glazeKey}` + (laughActive && laughFramesReady ? `|laugh${laughFrameIdx}` : '');
         if (!force && sig === lastAtlasSig) return;
         lastAtlasSig = sig;
 
@@ -2035,7 +2112,12 @@
         for (let f = 0; f < 9; f++) {
           const baseImg = turnImgEls[f];
           cellCtx.clearRect(0, 0, CELL_W, CELL_H);
-          cellCtx.drawImage(baseImg, 0, 0, CELL_W, CELL_H);
+          // ★ 大笑时只画透明动图帧（不垫原青蛙，避免白底/原身体从后面漏出）；平时画原身体
+          if (laughActive && laughFramesReady) {
+            cellCtx.drawImage(laughFrames[laughFrameIdx % laughFrames.length], 0, 0, CELL_W, CELL_H);
+          } else {
+            cellCtx.drawImage(baseImg, 0, 0, CELL_W, CELL_H);
+          }
 
           if (tint) {
             cellCtx.save();
@@ -2047,6 +2129,7 @@
           }
 
           // Composite exact 3D-foreshortened jet-black pupils & eyelids onto the mint-jade eyes!
+          if (!(laughActive && laughFramesReady)) {
           const eyeMeta = TURN_EYE_TABLE[f];
           [eyeMeta.re, eyeMeta.le].forEach((e) => {
             const ex = e[0] * SCALE_RIG;
@@ -2075,6 +2158,7 @@
             }
             cellCtx.restore();
           });
+          }
 
           // Joyful open smile morphs smoothly in as front face rotates into view (frames 6..8)
           if (mood === 'happy' && f >= 6) {
@@ -3813,9 +3897,15 @@
           SoundEngine.unlockAndEnable();
           state.mood = btn.dataset.mood || 'smirk';
           document.querySelectorAll('.mood-btn').forEach((b) => b.classList.toggle('active', b === btn));
-          updateMochiTurntableAtlas(state.smoothLookX, state.smoothLookY, state.blinkAmount, state.mood, state.glazeEdition, true);
           mochiItems.forEach((m) => { m.squishVel -= 2.0; });
-          SoundEngine.playFoley('bounce', 0.6);
+          if (btn.dataset.mood === 'zen') {
+            // 捧腹大笑：贴上大笑动图 + 播放笑声，10 秒后自动还原
+            startBellyLaugh();
+          } else {
+            cancelBellyLaugh();
+            updateMochiTurntableAtlas(state.smoothLookX, state.smoothLookY, state.blinkAmount, state.mood, state.glazeEdition, true);
+            SoundEngine.playFoley('bounce', 0.6);
+          }
           pulseAura();
         });
       });
@@ -4213,7 +4303,7 @@
         'Orbit': '星环轨道 · Orbit',
         'Signature Gaze': '经典坏笑 · Signature',
         'Joyful Gaze': '治愈笑颜 · Joyful',
-        'Serene Gaze': '静谧微醺 · Serene',
+        'Belly Laugh': '捧腹大笑 · Laugh',
         'Original Mochi': '原味奶黄釉 · Custard',
         'Celadon Glaze': '青瓷抹茶釉 · Celadon',
         'Amber Glaze': '焦糖琥珀釉 · Amber',
@@ -5067,6 +5157,10 @@
             state.blinkAmount = 0;
             state.nextBlinkAt = elapsed + 2.6 + Math.random() * 2.8;
           }
+        }
+        if (laughActive && laughFramesReady) {
+          const fi = Math.floor(elapsed * LAUGH_FPS) % laughFrames.length;
+          if (fi !== laughFrameIdx) laughFrameIdx = fi;
         }
         updateMochiTurntableAtlas(state.smoothLookX, state.smoothLookY, state.blinkAmount, state.mood, state.glazeEdition, false);
 
