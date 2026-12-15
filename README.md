@@ -36,5 +36,6 @@ python -m http.server 8123
 或直接双击 `index.html`（手势功能需要摄像头权限，`file://` 下受限，建议用上面的方式）。
 
 ## 授权
+基于 [xjsbx8/mochi-tree](https://github.com/xjsbx8/mochi-tree) 修改（MIT License，见 `LICENSE`）。
 
 
